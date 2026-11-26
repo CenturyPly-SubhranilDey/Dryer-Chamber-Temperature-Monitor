@@ -6388,6 +6388,41 @@ function addGapThresholdSlider() {
 
 
 
+
+function applyMedianFilter(pts, windowSize = 3) {
+    if (!pts || pts.length < windowSize) return pts;
+    const result = [];
+    const half = Math.floor(windowSize / 2);
+
+    for (let i = 0; i < pts.length; i++) {
+        if (pts[i].y === null) {
+            result.push(pts[i]);
+            continue;
+        }
+
+        const win = [];
+        for (let j = Math.max(0, i - half); j <= Math.min(pts.length - 1, i + half); j++) {
+            if (pts[j].y !== null && !isNaN(pts[j].y)) {
+                win.push(pts[j].y);
+            }
+        }
+
+        if (win.length < 3) {
+            result.push(pts[i]);
+        } else {
+            win.sort((a, b) => a - b);
+            const med = win[Math.floor(win.length / 2)];
+            // If the raw point was a sudden impulse jump (> 3.5°C from local median), replace with median
+            if (Math.abs(pts[i].y - med) > 3.5) {
+                result.push({ x: pts[i].x, y: parseFloat(med.toFixed(1)) });
+            } else {
+                result.push(pts[i]);
+            }
+        }
+    }
+    return result;
+}
+
 function buildGappedDataset(rows, colIdx, gapThreshMs) {
     const points = [];
     let lastRealTs = null;
@@ -6414,7 +6449,7 @@ function buildGappedDataset(rows, colIdx, gapThreshMs) {
             lastRealTs = ts;
         }
     }
-    return points;
+    return smoothChartEnabled ? applyMedianFilter(points, 3) : points;
 }
 
 
@@ -7342,8 +7377,23 @@ const pts = buildGappedDataset(rows, colIdx, gapMs);
                 buildStatsTable();
                 buildLiveBarCharts();
             };
+            const btnGroup = document.createElement('div');
+            btnGroup.style.cssText = 'display:flex;gap:8px;align-items:center;';
+
+            const smoothBtn = document.createElement('button');
+            smoothBtn.id = 'smoothChartBtn';
+            smoothBtn.style.cssText = 'background:' + (smoothChartEnabled ? 'rgba(0,255,204,0.25)' : 'rgba(0,30,60,0.8)') + ';color:' + (smoothChartEnabled ? '#00ffcc' : 'rgba(0,255,204,0.5)') + ';border:1px solid ' + (smoothChartEnabled ? '#00ffcc' : 'rgba(0,255,204,0.3)') + ';padding:4px 12px;border-radius:5px;cursor:pointer;font-family:Share Tech Mono,monospace;font-size:0.75em;white-space:nowrap;';
+            smoothBtn.textContent = smoothChartEnabled ? '✨ SMOOTH: ON' : '✨ SMOOTH: OFF';
+            smoothBtn.title = 'Toggle smart impulse noise filter to eliminate small sensor spikes';
+            smoothBtn.onclick = function() {
+                smoothChartEnabled = !smoothChartEnabled;
+                renderLiveChart();
+            };
+
+            btnGroup.appendChild(smoothBtn);
+            btnGroup.appendChild(joinBtn);
             titleRow.appendChild(title);
-            titleRow.appendChild(joinBtn);
+            titleRow.appendChild(btnGroup);
             const canvas = document.createElement('canvas');
             canvas.style.maxHeight = '400px';
             wrap.appendChild(titleRow);
