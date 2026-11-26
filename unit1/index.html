@@ -5264,7 +5264,9 @@ body:not(.light-mode) input[type="time"]::-webkit-calendar-picker-indicator {
         // Gap-break threshold (seconds). Fetched from Status Sheet P2 on connect.
     // Chart lines break when consecutive-point gap > this value.
 let gapThresholdSec = 300;
-let forceJoinGaps   = true;  // user override: connect all points regardless of gap
+let forceJoinGaps = true;
+var smoothChartEnabled = true;
+window.smoothChartEnabled = true;  // user override: connect all points regardless of gap
 
 // Add this new function to create and manage the gap threshold slider
 function addGapThresholdSlider() {
@@ -6449,7 +6451,8 @@ function buildGappedDataset(rows, colIdx, gapThreshMs) {
             lastRealTs = ts;
         }
     }
-    return smoothChartEnabled ? applyMedianFilter(points, 3) : points;
+    const isSmooth = (typeof smoothChartEnabled !== "undefined") ? smoothChartEnabled : (window.smoothChartEnabled !== undefined ? window.smoothChartEnabled : true);
+    return isSmooth ? applyMedianFilter(points, 3) : points;
 }
 
 
